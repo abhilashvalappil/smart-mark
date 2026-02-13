@@ -1,21 +1,35 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { createClient } from "@/lib/supabase-browser";
 import Link from 'next/link';
+import { useRouter } from "next/navigation";
 
 export default function SignUpPage() {
     const supabase = createClient();
+    const router = useRouter();
     const [isLoading, setIsLoading] = useState(false);
+
+    useEffect(() => {
+        const checkUser = async () => {
+            const { data: { user } } = await supabase.auth.getUser();
+            if (user) {
+                router.push("/dashboard");
+            }
+        };
+        checkUser();
+    }, [supabase, router]);
 
     const handleGoogleSignUp = async () => {
         try {
             setIsLoading(true);
+            const searchParams = new URLSearchParams(window.location.search);
+            const next = searchParams.get('next') || '/dashboard';
 
             await supabase.auth.signInWithOAuth({
                 provider: "google",
                 options: {
-                    redirectTo: `${window.location.origin}/auth/callback`
+                    redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`
                 }
             })
         } catch (error) {

@@ -6,7 +6,7 @@ import { useState } from "react";
 
 interface BookmarkCardProps {
     bookmark: Bookmark;
-    onDelete: (id: string) => Promise<void>;
+    onDelete: (bookmark: Bookmark) => void;
     isDeleting?: boolean;
 }
 
@@ -15,13 +15,6 @@ export default function BookmarkCard({
     onDelete,
     isDeleting = false,
 }: BookmarkCardProps) {
-    const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-
-    const handleDelete = async () => {
-        await onDelete(bookmark.id);
-        setShowDeleteConfirm(false);
-    };
-
     const getDomain = (url: string) => {
         try {
             return new URL(url).hostname.replace("www.", "");
@@ -31,35 +24,37 @@ export default function BookmarkCard({
     };
 
     return (
-        <div className="rounded-lg border border-gray-200 bg-white p-5 shadow-sm transition-shadow hover:shadow-md">
-            <div className="space-y-3">
+        <div className="rounded-xl border border-gray-100 bg-white p-5 shadow-[0_2px_15px_-3px_rgba(0,0,0,0.07),0_10px_20px_-2px_rgba(0,0,0,0.04)] transition-all hover:shadow-[0_8px_30px_rgb(0,0,0,0.12)] hover:-translate-y-1">
+            <div className="space-y-4">
                 {/* Title & URL */}
-                <div className="space-y-1">
-                    <h3 className="line-clamp-1 text-lg font-semibold text-gray-900">
+                <div className="space-y-2">
+                    <h3 className="line-clamp-1 text-lg font-bold text-gray-900 leading-tight">
                         {bookmark.title}
                     </h3>
                     <a
                         href={bookmark.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="group/link flex items-center gap-2 text-sm text-gray-600 transition-colors hover:text-blue-600"
+                        className="group/link flex items-center gap-2 text-sm text-gray-500 transition-colors hover:text-indigo-600"
                     >
+                        <div className="p-1.5 bg-gray-50 rounded-lg group-hover/link:bg-indigo-50 transition-colors">
+                            <svg
+                                className="h-4 w-4 flex-shrink-0"
+                                fill="none"
+                                stroke="currentColor"
+                                viewBox="0 0 24 24"
+                            >
+                                <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth={2}
+                                    d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"
+                                />
+                            </svg>
+                        </div>
+                        <span className="line-clamp-1 font-medium">{getDomain(bookmark.url)}</span>
                         <svg
-                            className="h-4 w-4 flex-shrink-0"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
-                        >
-                            <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth={2}
-                                d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"
-                            />
-                        </svg>
-                        <span className="line-clamp-1">{getDomain(bookmark.url)}</span>
-                        <svg
-                            className="h-3 w-3 opacity-0 transition-all group-hover/link:translate-x-1 group-hover/link:opacity-100"
+                            className="h-3 w-3 opacity-0 transition-all -translate-x-2 group-hover/link:translate-x-0 group-hover/link:opacity-100"
                             fill="none"
                             stroke="currentColor"
                             viewBox="0 0 24 24"
@@ -75,20 +70,25 @@ export default function BookmarkCard({
                 </div>
 
                 {/* Footer: Timestamp & Delete */}
-                <div className="flex items-center justify-between pt-2">
-                    <span className="text-xs text-gray-500">
+                <div className="flex items-center justify-between pt-4 border-t border-gray-50">
+                    <div className="flex items-center gap-2 text-xs text-gray-400 font-medium">
+                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
                         {formatDistanceToNow(bookmark.created_at)}
-                    </span>
+                    </div>
 
-                    {!showDeleteConfirm ? (
-                        <button
-                            onClick={() => setShowDeleteConfirm(true)}
-                            disabled={isDeleting}
-                            className="rounded-lg p-2 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-600 focus:outline-none focus:ring-2 focus:ring-red-500 disabled:cursor-not-allowed disabled:opacity-50"
-                            title="Delete bookmark"
-                        >
+                    <button
+                        onClick={() => onDelete(bookmark)}
+                        disabled={isDeleting}
+                        className="group/del rounded-xl p-2.5 text-gray-400 transition-all hover:bg-red-50 hover:text-red-500 focus:outline-none focus:ring-2 focus:ring-red-100 disabled:cursor-not-allowed disabled:opacity-50"
+                        title="Delete bookmark"
+                    >
+                        {isDeleting ? (
+                            <div className="h-5 w-5 animate-spin rounded-full border-2 border-red-500 border-t-transparent" />
+                        ) : (
                             <svg
-                                className="h-5 w-5"
+                                className="h-5 w-5 transition-transform group-hover/del:scale-110"
                                 fill="none"
                                 stroke="currentColor"
                                 viewBox="0 0 24 24"
@@ -100,32 +100,8 @@ export default function BookmarkCard({
                                     d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
                                 />
                             </svg>
-                        </button>
-                    ) : (
-                        <div className="flex items-center gap-2">
-                            <button
-                                onClick={() => setShowDeleteConfirm(false)}
-                                disabled={isDeleting}
-                                className="rounded-lg px-3 py-1 text-xs font-medium text-gray-600 transition-colors hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-gray-500 disabled:cursor-not-allowed disabled:opacity-50"
-                            >
-                                Cancel
-                            </button>
-                            <button
-                                onClick={handleDelete}
-                                disabled={isDeleting}
-                                className="rounded-lg bg-red-100 px-3 py-1 text-xs font-medium text-red-600 transition-colors hover:bg-red-200 focus:outline-none focus:ring-2 focus:ring-red-500 disabled:cursor-not-allowed disabled:opacity-50"
-                            >
-                                {isDeleting ? (
-                                    <div className="flex items-center gap-1">
-                                        <div className="h-3 w-3 animate-spin rounded-full border border-red-600 border-t-transparent" />
-                                        <span>Deleting...</span>
-                                    </div>
-                                ) : (
-                                    "Delete"
-                                )}
-                            </button>
-                        </div>
-                    )}
+                        )}
+                    </button>
                 </div>
             </div>
         </div>

@@ -9,7 +9,9 @@ import AddBookmarkForm from "@/components/AddBookmarkForm";
 import BookmarkCard from "@/components/BookmarkCard";
 import LoadingSkeleton from "@/components/LoadingSkeleton";
 import EmptyState from "@/components/EmptyState";
+import DeleteConfirmationModal from "@/components/DeleteConfirmationModal";
 import { User } from "@supabase/supabase-js";
+import { toast } from "react-hot-toast";
 
 export default function DashboardPage() {
     const router = useRouter();
@@ -20,6 +22,10 @@ export default function DashboardPage() {
     const [isLoading, setIsLoading] = useState(true);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [deletingIds, setDeletingIds] = useState<Set<string>>(new Set());
+
+    // Modal state
+    const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+    const [bookmarkToDelete, setBookmarkToDelete] = useState<Bookmark | null>(null);
 
     // Check authentication and fetch user
     useEffect(() => {
@@ -159,48 +165,57 @@ export default function DashboardPage() {
             // Replace optimistic bookmark with real one
             setBookmarks((prev) => {
                 const realBookmark = data as Bookmark;
-                // If the real bookmark was already added by the subscription, just remove the temp one
                 if (prev.some((b) => b.id === realBookmark.id)) {
                     return prev.filter((b) => b.id !== tempId);
                 }
-                // Otherwise replace the temp one
                 return prev.map((b) => (b.id === tempId ? realBookmark : b));
             });
+
+            toast.success("Bookmark added successfully!");
         } catch (error) {
             console.error("Error adding bookmark:", error);
             // Rollback optimistic update
             setBookmarks((prev) => prev.filter((b) => b.id !== tempId));
-            alert("Failed to add bookmark. Please try again.");
+            toast.error("Failed to add bookmark. Please try again.");
         } finally {
             setIsSubmitting(false);
         }
     };
 
+    // Open delete confirmation modal
+    const confirmDelete = (bookmark: Bookmark) => {
+        setBookmarkToDelete(bookmark);
+        setIsDeleteModalOpen(true);
+    };
+
     // Delete bookmark with optimistic update
     const handleDeleteBookmark = async (id: string) => {
+        setIsDeleteModalOpen(false);
         setDeletingIds((prev) => new Set(prev).add(id));
 
         // Optimistic update
-        const bookmarkToDelete = bookmarks.find((b) => b.id === id);
+        const bookmarkToDeleteRef = bookmarks.find((b) => b.id === id);
         setBookmarks((prev) => prev.filter((b) => b.id !== id));
 
         try {
             const { error } = await supabase.from("bookmarks").delete().eq("id", id);
 
             if (error) throw error;
+            toast.success("Bookmark deleted");
         } catch (error) {
             console.error("Error deleting bookmark:", error);
             // Rollback optimistic update
-            if (bookmarkToDelete) {
-                setBookmarks((prev) => [bookmarkToDelete, ...prev]);
+            if (bookmarkToDeleteRef) {
+                setBookmarks((prev) => [bookmarkToDeleteRef, ...prev]);
             }
-            alert("Failed to delete bookmark. Please try again.");
+            toast.error("Failed to delete bookmark");
         } finally {
             setDeletingIds((prev) => {
                 const newSet = new Set(prev);
                 newSet.delete(id);
                 return newSet;
             });
+            setBookmarkToDelete(null);
         }
     };
 
@@ -256,13 +271,26 @@ export default function DashboardPage() {
                                 <BookmarkCard
                                     key={bookmark.id}
                                     bookmark={bookmark}
-                                    onDelete={handleDeleteBookmark}
+                                    onDelete={() => confirmDelete(bookmark)}
                                     isDeleting={deletingIds.has(bookmark.id)}
                                 />
                             ))}
                         </div>
                     )}
                 </div>
+
+                {/* Modals */}
+                <DeleteConfirmationModal
+                    isOpen={isDeleteModalOpen}
+                    onClose={() => setIsDeleteModalOpen(false)}
+                    onConfirm={() => {
+                        if (bookmarkToDelete) {
+                            handleDeleteBookmark(bookmarkToDelete.id);
+                        }
+                    }}
+                    title={bookmarkToDelete?.title || ""}
+                    isLoading={bookmarkToDelete ? deletingIds.has(bookmarkToDelete.id) : false}
+                />
             </main>
 
             <style jsx global>{`
